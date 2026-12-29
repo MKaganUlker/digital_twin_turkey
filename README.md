@@ -1,95 +1,62 @@
 # Digital Twin Türkiye
 
-Türkiye ekonomisi için küçük, deterministik bir makro simülasyon denemesi. Python ve FastAPI ile yazıldı.
+[![ci](https://github.com/MKaganUlker/digital_twin_turkey/actions/workflows/ci.yml/badge.svg)](https://github.com/MKaganUlker/digital_twin_turkey/actions/workflows/ci.yml)
 
-Amaç: politika faizinin enflasyon, tüketim, yatırım, işsizlik ve kur üzerindeki etkisini yıl yıl izlemek.
+A small deterministic macro simulation of the Turkish economy behind a FastAPI service. It follows
+how the policy rate moves inflation, consumption, investment, unemployment and the exchange rate,
+year by year.
 
-> **Durum: v0.1, deneme aşamasında.** Katsayılar gerçek veriyle kalibre edilmedi ve başlangıç değerleri sabit yazılı.
-> Sonuçlar ekonomik tahmin değildir.
+> **An experiment, not a forecast.** The coefficients are not calibrated on real data and the
+> starting values are fixed in the code.
 
-## Bugün çalışanlar
-
-- Yıllık adımlarla ilerleyen simülasyon motoru (`backend/app/simulation/`)
-- Üç uç noktalı FastAPI servisi
-- Simülasyon servisi için bir birim testi
-
-| Uç nokta | Ne döner |
-|---|---|
-| `GET /health` | Servis durumu |
-| `GET /simulate?years=10` | Yıl yıl simülasyon sonucu |
-| `GET /real-data/latest` | Örnek (mock) başlangıç değerleri |
-
-## Çalıştırma
-
-Python 3.12 ile denendi.
+## Run
 
 ```bash
-git clone https://github.com/MKaganUlker/digital_twin_turkey
-cd digital_twin_turkey/backend
+cd backend
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-
-```bash
+uvicorn app.main:app --port 8000
 curl "localhost:8000/simulate?years=6"
 ```
 
-Etkileşimli API belgesi: `http://localhost:8000/docs`
+| Endpoint | Returns |
+|---|---|
+| `GET /health` | Service status |
+| `GET /simulate?years=10` | One simulated state per year |
+| `GET /real-data/latest` | Sample (mock) starting values |
 
-Test (`backend/` içinde):
+## Example
 
-```bash
-pip install pytest
-python -m pytest
-```
+Start: 2023, policy rate 42.5% (held constant), inflation 52%, USD/TRY 38.
 
-## Örnek çıktı
-
-Başlangıç: 2023, faiz %42,5, enflasyon %52, USD/TRY 38. Faiz simülasyon boyunca sabit kalır.
-
-| Yıl | GDP (milyar ₺) | Enflasyon | USD/TRY |
+| Year | GDP (billion TRY) | Inflation | USD/TRY |
 |---|---|---|---|
-| 2024 | 18.724 | %35,1 | 42,67 |
-| 2025 | 17.265 | %23,7 | 46,21 |
-| 2026 | 16.374 | %16,0 | 48,79 |
-| 2027 | 15.818 | %10,8 | 50,64 |
-| 2028 | 15.474 | %7,3 | 51,93 |
-| 2029 | 15.273 | %4,9 | 52,82 |
+| 2024 | 18,724 | 35.1% | 42.67 |
+| 2025 | 17,265 | 23.7% | 46.21 |
+| 2026 | 16,374 | 16.0% | 48.79 |
+| 2027 | 15,818 | 10.8% | 50.64 |
+| 2028 | 15,474 | 7.3% | 51.93 |
+| 2029 | 15,273 | 4.9% | 52.82 |
 
 ## Model
 
-Her `step()` çağrısı bir yılı şu sırayla hesaplar:
+Each `step()` computes one year:
 
-1. Faiz enflasyonu düşürür.
-2. Enflasyon tüketimi, faiz yatırımı azaltır.
-3. GDP, tüketim ve yatırımın toplamından sabit bir çarpanla hesaplanır.
-4. %20'nin üzerindeki enflasyon işsizliği artırır.
-5. Enflasyon kura yansır.
+1. The policy rate lowers inflation.
+2. Inflation lowers consumption; the rate lowers investment.
+3. GDP is a fixed multiple of consumption plus investment.
+4. Inflation above 20% raises unemployment.
+5. Inflation passes through to the exchange rate.
 
-Katsayılar: [`backend/app/simulation/parameters.py`](backend/app/simulation/parameters.py)
+Coefficients: [`backend/app/simulation/parameters.py`](backend/app/simulation/parameters.py)
 
-## Proje yapısı
+## Test
 
-```
-backend/
-  app/
-    main.py          FastAPI uygulaması
-    api/v1/          uç noktalar
-    services/        simülasyon ve örnek veri servisleri
-    simulation/      model ve katsayılar
-    models/          durum ve şema sınıfları
-    core/            ayar, log ve hata sınıfları
-    repositories/    veri erişimi için boş iskelet
-  tests/unit/        birim testi
+```bash
+cd backend
+pip install pytest
+python -m pytest -q
 ```
 
-Kök dizindeki `main.py`, `macro_model.py` ve benzeri dosyalar ilk sürümden kaldı ve bu haliyle çalışmaz. Şok ve senaryo
-karşılaştırma uç noktaları yalnız orada, `backend/` sürümüne henüz taşınmadı. `schema.sql` de kullanılmayan bir taslak.
+## Not built yet
 
-## Henüz yok
-
-- Gerçek TCMB ve TÜİK verisi
-- Faizi değiştirme, dışsal şok ve senaryo karşılaştırması (`backend/` içinde)
-- Veritabanı kaydı
-- Arayüz
-- Docker kurulumu
+Real central bank and statistics data, a changeable rate path, shocks, scenario comparison and storage.
